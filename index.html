@@ -12,7 +12,7 @@
    PICTURE: 위엔 누적 성과 선 그래프 두 장, 아래엔 월별 달력. 상세는 오른쪽에서 밀려 나오는 패널.
    COLOUR/TYPE: 흰 바탕, 잉크 #101418, 노란 띠 #ffd84a는 핵심 수치와 오늘 칸에만. Manrope + IBM Plex Sans KR.
    LAYOUT: 제목 → 성과 2단 → 달력(월 이동·검색) → 오른쪽 패널(좁으면 전체 폭). */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--mut:light-dark(#5b6672,#9aa5b1);--line:light-dark(#e3e7eb,#262d35);--card:light-dark(#ffffff,#161c23);--soft:light-dark(#f4f6f8,#1b222a);--slab:#ffd84a;--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--bm:light-dark(#8a939c,#7d8790);--up:light-dark(#c62828,#ef6b6b);--down:light-dark(#1f5fbf,#6fa3ff);--sun:light-dark(#c62828,#ef6b6b);--sat:light-dark(#1f5fbf,#6fa3ff)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--mut:light-dark(#5b6672,#9aa5b1);--line:light-dark(#e3e7eb,#262d35);--card:light-dark(#ffffff,#161c23);--soft:light-dark(#f4f6f8,#1b222a);--slab:#ffd84a;--hlbg:light-dark(#fff0a8,rgba(255,216,74,.18));--hlink:light-dark(#101418,#fff3c4);--hlline:light-dark(#e0b100,#ffd84a);--tipkey:light-dark(#ffd84a,#7a5200);--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--bm:light-dark(#8a939c,#7d8790);--up:light-dark(#c62828,#ef6b6b);--down:light-dark(#1f5fbf,#6fa3ff);--sun:light-dark(#c62828,#ef6b6b);--sat:light-dark(#1f5fbf,#6fa3ff)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans KR","Manrope",system-ui,sans-serif;overflow-x:clip}
@@ -89,7 +89,7 @@ button{font:inherit;color:inherit}
 .c.hit{box-shadow:inset 0 0 0 2px var(--s1)}
 .hover{position:fixed;z-index:20;pointer-events:none;max-width:300px;background:var(--ink);color:var(--bg);border-radius:8px;padding:10px 12px;font-size:13.5px;line-height:1.5;box-shadow:0 8px 24px rgba(0,0,0,.2);opacity:0;transform:translateY(4px);transition:opacity .12s,transform .12s}
 .hover.on{opacity:1;transform:none}
-.hover b{display:block;font:700 13px Manrope,"IBM Plex Sans KR",sans-serif;margin-bottom:3px;color:var(--slab)}
+.hover b{display:block;font:700 13px Manrope,"IBM Plex Sans KR",sans-serif;margin-bottom:3px;color:var(--tipkey)}
 .hint{font-size:13px;color:var(--mut);margin-top:10px}
 .empty{padding:40px 0;color:var(--mut)}
 @media(max-width:600px){.c{min-height:58px;padding:6px 5px;align-items:center}.c .ol,.c .tags{display:none}.n{font-size:14px}.c.has .n::after{display:block;margin:6px auto 0}.wk div{text-align:center;padding:8px 0 4px}}
@@ -121,7 +121,7 @@ button{font:inherit;color:inherit}
 .pb{overflow-y:auto;flex:1;padding:28px clamp(18px,5vw,56px) 64px;overscroll-behavior:contain}
 .pb h1.t{font-size:clamp(26px,4vw,34px);font-weight:800;letter-spacing:-.02em}
 .pb .one{margin:14px 0 0;font-size:17px;line-height:1.6}
-.pb .one mark{background:linear-gradient(transparent 55%,var(--slab) 55%);color:inherit}
+.pb .one mark{background:var(--hlbg);color:var(--hlink);padding:2px 4px;border-radius:3px;-webkit-box-decoration-break:clone;box-decoration-break:clone;box-shadow:inset 0 -2px 0 var(--hlline)}
 .props{display:grid;grid-template-columns:96px minmax(0,1fr);gap:8px 14px;margin:22px 0 6px;font-size:14px}
 .props dt{color:var(--mut)}
 .props dd{margin:0}
