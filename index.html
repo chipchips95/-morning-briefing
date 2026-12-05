@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>모닝 브리핑</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 아침 신문 경제면 데스크 — 담백하고 숫자가 먼저.
+   IDEA: 책상 위 탁상 달력. 날짜 칸마다 그날의 한 줄이 적혀 있고, 누르면 옆에서 그날 신문철이 펼쳐진다.
+   PICTURE: 위엔 누적 성과 선 그래프 두 장, 아래엔 월별 달력. 상세는 오른쪽에서 밀려 나오는 패널.
+   COLOUR/TYPE: 흰 바탕, 잉크 #101418, 노란 띠 #ffd84a는 핵심 수치와 오늘 칸에만. Manrope + IBM Plex Sans KR.
+   LAYOUT: 제목 → 성과 2단 → 달력(월 이동·검색) → 오른쪽 패널(좁으면 전체 폭). */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--mut:light-dark(#5b6672,#9aa5b1);--line:light-dark(#e3e7eb,#262d35);--card:light-dark(#ffffff,#161c23);--soft:light-dark(#f4f6f8,#1b222a);--slab:#ffd84a;--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--bm:light-dark(#8a939c,#7d8790);--up:light-dark(#c62828,#ef6b6b);--down:light-dark(#1f5fbf,#6fa3ff);--sun:light-dark(#c62828,#ef6b6b);--sat:light-dark(#1f5fbf,#6fa3ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans KR","Manrope",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1120px;margin:0 auto;padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+h1,h2,h3{font-family:Manrope,"IBM Plex Sans KR",sans-serif;line-height:1.1;margin:0;text-wrap:balance}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--s1);outline-offset:2px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{padding-top:clamp(28px,4vw,48px);padding-bottom:8px}
+.top h1{font-size:clamp(32px,5vw,48px);font-weight:800;letter-spacing:-.02em}
+.top p{margin:10px 0 0;color:var(--mut);font-size:15px}
+</style>
+<header class="wrap top">
+  <h1>모닝 브리핑</h1>
+  <p id="sub">매일 아침 8시 30분, 정치·사회·경제·연예·IT 핫이슈와 주식·코인 주목 종목을 날짜별로 쌓아 둡니다.</p>
+</header>
+
+<style>
+.perf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;padding-top:20px;padding-bottom:12px}
+.panel{border-top:2px solid var(--ink);padding-top:14px}
+.panel h2{font-size:18px;font-weight:700;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.panel h2 small{font:500 13px "IBM Plex Sans KR",sans-serif;color:var(--mut)}
+.kpis{display:flex;flex-wrap:wrap;gap:6px 22px;margin:12px 0 6px;align-items:baseline}
+.kpi b{font:800 clamp(28px,4vw,36px)/1 Manrope,sans-serif;letter-spacing:-.02em;white-space:nowrap}
+.kpi.main b{background:var(--slab);color:#101418;padding:2px 8px;border-radius:2px}
+.kpi span{display:block;font-size:13px;color:var(--mut);margin-top:6px}
+.fig{position:relative;height:220px;margin-top:8px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mut);margin-top:6px}
+.legend i{display:inline-block;width:18px;height:0;border-top:2px solid;vertical-align:middle;margin-right:6px}
+.tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:13px;box-shadow:0 4px 16px rgba(0,0,0,.12);white-space:nowrap;display:none;z-index:2}
+.tip b{font-family:Manrope,sans-serif}
+.note{font-size:13px;color:var(--mut);margin:6px auto 0}
+@media(max-width:760px){.perf{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="wrap perf" id="perf" aria-label="주목 종목 누적 성과">
+  <div class="panel" id="p-stock"><h2>주식 주목 종목 성과 <small>누적 수익률</small></h2><div class="kpis"></div><div class="fig"><svg role="img" aria-label="주식 누적 수익률 그래프"></svg><div class="tip"></div></div><div class="legend"></div></div>
+  <div class="panel" id="p-coin"><h2>코인 주목 종목 성과 <small>누적 수익률</small></h2><div class="kpis"></div><div class="fig"><svg role="img" aria-label="코인 누적 수익률 그래프"></svg><div class="tip"></div></div><div class="legend"></div></div>
+</section>
+<p class="wrap note">적중률은 다음 날 오른 비율(휴장일 제외), 누적은 매일 같은 비중으로 담았다고 가정한 값입니다. 브리핑에 기록된 가격 기준이며 일부는 장중가·추정치입니다. 투자 권유가 아닌 참고 자료입니다.</p>
+
+<style>
+.cal{padding-top:36px;padding-bottom:72px}
+.calbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+.calbar h2{font-size:24px;font-weight:800;letter-spacing:-.01em;margin-right:auto;white-space:nowrap}
+.nav{display:flex;align-items:center;gap:4px}
+.nav button,.today{min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;font-size:18px}
+.today{font-size:14px;padding:0 12px}
+.nav button:disabled{opacity:.35;cursor:default}
+.calbar input{font:16px "IBM Plex Sans KR",sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:min(240px,100%)}
+.found:empty{display:none}.found{font-size:13px;color:var(--mut);width:100%;min-height:1em;margin-top:-4px}
+.wk,.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.wk div{font-size:13px;color:var(--mut);padding:10px 8px 6px;font-weight:500}
+.wk div:first-child{color:var(--sun)}.wk div:last-child{color:var(--sat)}
+.grid{border-left:1px solid var(--line);border-top:1px solid var(--line)}
+.c{position:relative;min-height:112px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:8px 9px;text-align:left;background:var(--bg);display:flex;flex-direction:column;gap:5px}
+.c.out{background:var(--soft)}.c.out .n{opacity:.4}
+.n{font:700 15px/1 Manrope,sans-serif}
+.c.sun .n{color:var(--sun)}.c.sat .n{color:var(--sat)}
+.c.has{cursor:pointer;border-width:0 1px 1px 0;transition:background .15s}
+.c.has:hover,.c.has:focus-visible{background:var(--soft)}
+.c.has .n::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--ink);margin-left:6px;vertical-align:middle}
+.c.now .n{background:var(--slab);color:#101418;padding:3px 6px;border-radius:2px;margin:-3px -6px}
+.c .ol{font-size:12.5px;line-height:1.45;color:var(--mut);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.c .tags{margin-top:auto;display:flex;gap:4px;flex-wrap:wrap}
+.c .tags span{font-size:11px;padding:0 6px;border-radius:99px;border:1px solid var(--line);white-space:nowrap;color:var(--mut)}
+.c.dim{opacity:.35}
+.c.hit{box-shadow:inset 0 0 0 2px var(--s1)}
+.hover{position:fixed;z-index:20;pointer-events:none;max-width:300px;background:var(--ink);color:var(--bg);border-radius:8px;padding:10px 12px;font-size:13.5px;line-height:1.5;box-shadow:0 8px 24px rgba(0,0,0,.2);opacity:0;transform:translateY(4px);transition:opacity .12s,transform .12s}
+.hover.on{opacity:1;transform:none}
+.hover b{display:block;font:700 13px Manrope,"IBM Plex Sans KR",sans-serif;margin-bottom:3px;color:var(--slab)}
+.hint{font-size:13px;color:var(--mut);margin-top:10px}
+.empty{padding:40px 0;color:var(--mut)}
+@media(max-width:600px){.c{min-height:58px;padding:6px 5px;align-items:center}.c .ol,.c .tags{display:none}.n{font-size:14px}.c.has .n::after{display:block;margin:6px auto 0}.wk div{text-align:center;padding:8px 0 4px}}
+</style>
+<section class="wrap cal" aria-label="브리핑 달력">
+  <div class="calbar">
+    <h2 id="mon">브리핑 달력</h2>
+    <div class="nav"><button id="prev" type="button" aria-label="이전 달">‹</button><button id="next" type="button" aria-label="다음 달">›</button></div>
+    <button class="today" id="tomonth" type="button">이번 달</button>
+    <input id="q" type="search" placeholder="검색: 종목, 키워드…" aria-label="브리핑 검색">
+    <p class="found" id="found" aria-live="polite"></p>
+  </div>
+  <div class="wk" aria-hidden="true"><div>일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div>토</div></div>
+  <div class="grid" id="grid" role="grid" aria-labelledby="mon"><p class="empty" style="grid-column:1/-1;padding:24px">브리핑을 불러오는 중…</p></div>
+  <p class="hint">점이 찍힌 날짜를 누르면 오른쪽에 상세 브리핑이 열립니다. PC에서는 마우스를 올리면 한줄평이 먼저 보입니다.</p>
+</section>
+<div class="hover" id="hover" role="tooltip"></div>
+
+<style>
+.scrim{position:fixed;inset:0;background:rgba(16,20,24,.32);opacity:0;pointer-events:none;transition:opacity .25s;z-index:30}
+.scrim.on{opacity:1;pointer-events:auto}
+.peek{position:fixed;top:0;right:0;bottom:0;width:min(760px,100vw);background:var(--bg);z-index:31;box-shadow:-12px 0 40px rgba(0,0,0,.18);transform:translateX(104%);transition:transform .3s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;visibility:hidden}
+.peek.on{transform:none;visibility:visible}
+.ph{display:flex;align-items:center;gap:6px;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--bg)}
+.ph button{min-width:40px;min-height:40px;border:0;border-radius:6px;background:transparent;cursor:pointer;font-size:18px;color:var(--mut)}
+.ph button:hover{background:var(--soft);color:var(--ink)}
+.ph button:disabled{opacity:.3;cursor:default;background:transparent}
+.ph .crumb{font-size:13px;color:var(--mut);margin-right:auto;padding-left:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pb{overflow-y:auto;flex:1;padding:28px clamp(18px,5vw,56px) 64px;overscroll-behavior:contain}
+.pb h1.t{font-size:clamp(26px,4vw,34px);font-weight:800;letter-spacing:-.02em}
+.pb .one{margin:14px 0 0;font-size:17px;line-height:1.6}
+.pb .one mark{background:linear-gradient(transparent 55%,var(--slab) 55%);color:inherit}
+.props{display:grid;grid-template-columns:96px minmax(0,1fr);gap:8px 14px;margin:22px 0 6px;font-size:14px}
+.props dt{color:var(--mut)}
+.props dd{margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:13px;padding:1px 9px;border-radius:99px;border:1px solid var(--line);background:var(--card);white-space:nowrap}
+.chip.d{border-color:var(--s2)}
+.md{border-top:1px solid var(--line);margin-top:18px;padding-top:4px}
+.md h1{display:none}
+.md h2{font-size:19px;margin:28px 0 10px}
+.md p,.md li{font-size:15.5px;overflow-wrap:anywhere}
+.md ul,.md ol{padding-left:22px;margin:6px 0}
+.md table{border-collapse:collapse;font-size:14px;width:100%;min-width:600px;margin:8px 0}
+.md th,.md td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+.md td{word-break:keep-all}
+.md th{font-weight:500;color:var(--mut);white-space:nowrap}
+.md td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.md a{color:var(--s1)}
+.pos{color:var(--up)}.neg{color:var(--down)}
+.loading{color:var(--mut)}
+@media(max-width:600px){.props{grid-template-columns:72px minmax(0,1fr)}}
+</style>
+<div class="scrim" id="scrim"></div>
+<aside class="peek" id="peek" role="dialog" aria-modal="true" aria-labelledby="ptitle" aria-hidden="true">
+  <div class="ph">
+    <button id="pclose" type="button" aria-label="닫기">×</button>
+    <span class="crumb" id="crumb">브리핑</span>
+    <button id="pprev" type="button" aria-label="이전 브리핑">↑</button>
+    <button id="pnext" type="button" aria-label="다음 브리핑">↓</button>
+  </div>
+  <div class="pb" id="pbody"></div>
+</aside>
+
+<script>
+{
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const WD = {월:'월요일',화:'화요일',수:'수요일',목:'목요일',금:'금요일',토:'토요일',일:'일요일'};
+const md = {}; let index = [], byDate = {}, ym = null, openDate = null, lastFocus = null;
+const pad = n => String(n).padStart(2, '0');
+const todayStr = (() => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; })();
+const getJSON = async u => { const r = await fetch(u, {cache:'no-store'}); if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); };
+const timeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('시간 초과')), ms))]);
+const label = d => `${+d.slice(5, 7)}월 ${+d.slice(8, 10)}일 (${byDate[d]?.weekday || ''})`;
+
+// ---------- 마크다운(안전하게) ----------
+function inline(t) {
+  let s = esc(t);
+  s = s.replace(/\[([^\]]+?)\]\((https:\/\/[^\s)]+)\)/g, (m, a, u) => `<a href="${u}" target="_blank" rel="noopener">${a}</a>`);
+  s = s.replace(/\[([^\]]+?)\]\((http:\/\/[^\s)]+)\)/g, '$1');
+  s = s.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*([^*\s][^*]*?)\*/g, '$1<i>$2</i>');
+  s = s.replace(/([+−-]\d+(?:\.\d+)?%)/g, m => `<span class="${m[0] === '+' ? 'pos' : 'neg'}">${m}</span>`);
+  return s;
+}
+function render(text) {
+  const L = text.replace(/\r/g, '').split('\n'); let out = '', i = 0;
+  while (i < L.length) {
+    const l = L[i];
+    if (/^\*\*오늘의 한줄평:\*\*/.test(l)) { i++; continue; }
+    if (/^```/.test(l)) { let b = []; i++; while (i < L.length && !/^```/.test(L[i])) b.push(L[i++]); i++; out += `<pre class="scroll">${esc(b.join('\n'))}</pre>`; continue; }
+    if (/^\s*\|/.test(l)) {
+      const rows = []; while (i < L.length && /^\s*\|/.test(L[i])) rows.push(L[i++]);
+      const cells = r => r.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+      const [h, ...rs] = rows.filter(r => !/^\s*\|?\s*:?-{2,}/.test(r));
+      out += '<div class="scroll"><table><thead><tr>' + cells(h).map(c => `<th>${inline(c)}</th>`).join('') + '</tr></thead><tbody>' +
+        rs.map(r => '<tr>' + cells(r).map(c => `<td${/^[+−$\-\d][\d,.$%원+−\-*]*$/.test(c) ? ' class="n"' : ''}>${inline(c)}</td>`).join('') + '</tr>').join('') + '</tbody></table></div>';
+      continue;
+    }
+    if (/^#{1,3} /.test(l)) { const n = l.match(/^#+/)[0].length; out += `<h${n}>${inline(l.replace(/^#+ /, ''))}</h${n}>`; i++; continue; }
+    if (/^\s*- /.test(l)) { let b = []; while (i < L.length && /^\s*- /.test(L[i])) b.push(L[i++].replace(/^\s*- /, '')); out += '<ul>' + b.map(x => `<li>${inline(x)}</li>`).join('') + '</ul>'; continue; }
+    if (/^\s*\d+\. /.test(l)) { let b = []; while (i < L.length && /^\s*\d+\. /.test(L[i])) b.push(L[i++].replace(/^\s*\d+\. /, '')); out += '<ol>' + b.map(x => `<li>${inline(x)}</li>`).join('') + '</ol>'; continue; }
+    if (!l.trim()) { i++; continue; }
+    let b = []; while (i < L.length && L[i].trim() && !/^(#|\s*- |\s*\d+\. |\s*\||```)/.test(L[i])) b.push(L[i++]);
+    out += `<p>${b.map(inline).join('<br>')}</p>`;
+  }
+  return out;
+}
+
+// ---------- 달력 ----------
+const months = () => [...new Set(index.map(e => e.date.slice(0, 7)))].sort();
+function matches(e, q) { return !q || JSON.stringify(e).toLowerCase().includes(q) || (md[e.date] || '').toLowerCase().includes(q); }
+function drawCal() {
+  const [Y, M] = ym.split('-').map(Number);
+  $('#mon').textContent = `${Y}년 ${M}월`;
+  const ms = months(); $('#prev').disabled = ym <= ms[0]; $('#next').disabled = ym >= ms.at(-1);
+  const first = new Date(Y, M - 1, 1), start = new Date(Y, M - 1, 1 - first.getDay());
+  const last = new Date(Y, M, 0), cells = Math.ceil((first.getDay() + last.getDate()) / 7) * 7;
+  const q = $('#q').value.trim().toLowerCase(); let hits = 0, html = '';
+  for (let k = 0; k < cells; k++) {
+    const d = new Date(start); d.setDate(start.getDate() + k);
+    const ds = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, e = byDate[ds];
+    const cls = ['c', d.getMonth() !== M - 1 ? 'out' : '', d.getDay() === 0 ? 'sun' : '', d.getDay() === 6 ? 'sat' : '', ds === todayStr ? 'now' : ''];
+    if (e) {
+      const ok = matches(e, q); if (q && ok) hits++;
+      cls.push('has', q ? (ok ? 'hit' : 'dim') : '');
+      const tags = [e.stock?.dataPicks?.length ? '데이터 3선' : '', (() => { const m = (e.stock?.review || '').match(/(\d+)개 중 (\d+)개/); return m ? `어제 픽 ${m[2]}/${m[1]} 상승` : ''; })()].filter(Boolean);
+      html += `<button type="button" class="${cls.join(' ')}" data-d="${ds}" aria-label="${esc(label(ds))} 브리핑 열기"><span class="n">${d.getDate()}</span><span class="ol">${esc(e.oneLiner || '')}</span><span class="tags">${tags.map(t => `<span>${esc(t)}</span>`).join('')}</span></button>`;
+    } else html += `<div class="${cls.join(' ')}"><span class="n">${d.getDate()}</span></div>`;
+  }
+  $('#grid').innerHTML = html;
+  const other = q ? index.filter(e => matches(e, q) && e.date.slice(0, 7) !== ym).length : 0;
+  $('#found').textContent = q ? `이번 달 ${hits}일 일치${other ? ` · 다른 달 ${other}일` : ''}` : '';
+}
+$('#prev').onclick = () => { const ms = months(), i = ms.indexOf(ym); ym = ms[Math.max(0, i - 1)] || ym; drawCal(); };
+$('#next').onclick = () => { const ms = months(), i = ms.indexOf(ym); ym = ms[Math.min(ms.length - 1, i + 1)] || ym; drawCal(); };
+$('#tomonth').onclick = () => { ym = todayStr.slice(0, 7); if (!months().includes(ym)) ym = months().at(-1); drawCal(); };
+$('#q').addEventListener('input', () => {
+  const q = $('#q').value.trim().toLowerCase();
+  if (q && !index.some(e => e.date.slice(0, 7) === ym && matches(e, q))) { const f = index.find(e => matches(e, q)); if (f) ym = f.date.slice(0, 7); }
+  drawCal();
+});
+
+// 호버: 날짜 + 한줄평
+const hv = $('#hover');
+function showHover(btn) {
+  const d = btn.dataset.d, e = byDate[d]; if (!e) return;
+  hv.innerHTML = `<b>${esc(label(d))}</b>${esc(e.oneLiner || e.headlines?.[0]?.text || '')}`;
+  const r = btn.getBoundingClientRect(); hv.classList.add('on');
+  const w = hv.offsetWidth, h = hv.offsetHeight;
+  let x = r.left + r.width / 2 - w / 2; x = Math.max(8, Math.min(x, innerWidth - w - 8));
+  let y = r.top - h - 8; if (y < 8) y = r.bottom + 8;
+  hv.style.left = x + 'px'; hv.style.top = y + 'px';
+}
+const hideHover = () => hv.classList.remove('on');
+$('#grid').addEventListener('pointerover', ev => { const b = ev.target.closest('.c.has'); if (b && ev.pointerType === 'mouse') showHover(b); });
+$('#grid').addEventListener('pointerout', ev => { const b = ev.target.closest('.c.has'); if (b && !b.contains(ev.relatedTarget)) hideHover(); });
+$('#grid').addEventListener('focusin', ev => { const b = ev.target.closest('.c.has'); if (b && b.matches(':focus-visible')) showHover(b); });
+$('#grid').addEventListener('focusout', hideHover);
+addEventListener('scroll', hideHover, {passive:true});
+$('#grid').addEventListener('click', ev => { const b = ev.target.closest('.c.has'); if (b) { hideHover(); lastFocus = b; openPeek(b.dataset.d); } });
+
+// ---------- 오른쪽 패널 ----------
+const peek = $('#peek'), scrim = $('#scrim');
+function chips(arr, cls) { return (arr || []).map(x => `<span class="chip ${cls}">${esc(x)}</span>`).join(''); }
+async function openPeek(d) {
+  const e = byDate[d]; if (!e) return;
+  openDate = d; if (d.slice(0, 7) !== ym) { ym = d.slice(0, 7); drawCal(); }
+  const sorted = index.map(x => x.date).sort(), i = sorted.indexOf(d);
+  $('#pprev').disabled = i <= 0; $('#pnext').disabled = i >= sorted.length - 1;
+  $('#crumb').textContent = `브리핑 달력 / ${+d.slice(0, 4)}년 ${label(d)}`;
+  const mkt = (o) => `${esc(o.review || '기록 없음')}<div class="chips" style="margin-top:6px">${chips(o.newsPicks, '')}${chips(o.dataPicks, 'd')}</div>`;
+  $('#pbody').innerHTML = `<h1 class="t" id="ptitle">${esc(label(d))}</h1>
+    <p class="one"><mark>${esc(e.oneLiner || '')}</mark></p>
+    <dl class="props">
+      <dt>주식</dt><dd>${mkt(e.stock || {})}</dd>
+      <dt>코인</dt><dd>${mkt(e.coin || {})}</dd>
+    </dl>
+    <div class="md" id="mdbody"><p class="loading">상세 브리핑을 불러오는 중…</p></div>`;
+  $('#pbody').scrollTop = 0;
+  if (!peek.classList.contains('on')) {
+    peek.classList.add('on'); scrim.classList.add('on'); peek.setAttribute('aria-hidden', 'false');
+    document.documentElement.style.overflow = 'hidden'; setTimeout(() => $('#pclose').focus(), 50);
+  }
+  if (location.hash !== '#d-' + d) location.hash = 'd-' + d;
+  try {
+    if (!md[d]) { const r = await timeout(fetch(e.file, {cache:'no-store'}), 10000); if (!r.ok) throw new Error(r.status); md[d] = await r.text(); }
+    if (openDate === d) $('#mdbody').innerHTML = render(md[d]);
+  } catch (err) { if (openDate === d) $('#mdbody').innerHTML = `<p class="loading">상세 브리핑을 불러오지 못했습니다 (${esc(err.message)}). 잠시 뒤 다시 열어 보세요.</p>`; }
+}
+function closePeek() {
+  if (!peek.classList.contains('on')) return;
+  peek.classList.remove('on'); scrim.classList.remove('on'); peek.setAttribute('aria-hidden', 'true');
+  document.documentElement.style.overflow = ''; openDate = null;
+  if (location.hash) location.hash = '';
+  const b = lastFocus && document.querySelector(`.c.has[data-d="${lastFocus.dataset.d}"]`); if (b) b.focus();
+}
+function step(k) { const s = index.map(x => x.date).sort(), i = s.indexOf(openDate); if (s[i + k]) openPeek(s[i + k]); }
+$('#pclose').onclick = closePeek; scrim.onclick = closePeek;
+$('#pprev').onclick = () => step(-1); $('#pnext').onclick = () => step(1);
+addEventListener('keydown', ev => {
+  if (!openDate) return;
+  if (ev.key === 'Escape') closePeek();
+  else if ((ev.key === 'ArrowUp' || ev.key === 'ArrowLeft') && !ev.target.closest('input')) { ev.preventDefault(); step(-1); }
+  else if ((ev.key === 'ArrowDown' || ev.key === 'ArrowRight') && !ev.target.closest('input')) { ev.preventDefault(); step(1); }
+  else if (ev.key === 'Tab') { const f = [...peek.querySelectorAll('button:not(:disabled),a[href]')]; if (!f.length) return;
+    if (ev.shiftKey && document.activeElement === f[0]) { ev.preventDefault(); f.at(-1).focus(); }
+    else if (!ev.shiftKey && document.activeElement === f.at(-1)) { ev.preventDefault(); f[0].focus(); } }
+});
+addEventListener('hashchange', () => { const m = location.hash.match(/^#d-(\d{4}-\d{2}-\d{2})$/); if (m && byDate[m[1]]) { if (openDate !== m[1]) openPeek(m[1]); } else if (openDate) closePeek(); });
+
+// ---------- 성과 그래프 ----------
+const fmt = v => v == null ? '–' : Math.abs(v) < 0.05 ? '0.0%' : (v > 0 ? '+' : '−') + Math.abs(v).toFixed(1) + '%';
+const sd = d => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
+function panel(id, perf, defs) {
+  const el = $('#' + id), svg = $('svg', el), tip = $('.tip', el);
+  const series = defs.filter(s => perf.cumulative[s.k]);
+  el.querySelector('.kpis').innerHTML = series.map((s, i) => {
+    const h = perf.hit[s.k]; const hs = h && h[1] ? ` · 적중 ${Math.round(h[0] / h[1] * 100)}% (${h[0]}/${h[1]})` : '';
+    return `<div class="kpi ${i === 0 ? 'main' : ''}"><b>${fmt(perf.cumulative[s.k].at(-1))}</b><span>${esc(s.name)}${hs}</span></div>`;
+  }).join('');
+  el.querySelector('.legend').innerHTML = series.map(s => `<span><i style="border-top-color:var(${s.c});border-top-style:${!s.dash ? 'solid' : s.dash.startsWith('1') ? 'dotted' : 'dashed'}"></i>${esc(s.name)}</span>`).join('');
+  const dates = perf.dates;
+  const draw = () => {
+    const W = svg.clientWidth, H = svg.clientHeight, padL = 40, padR = W < 420 ? 8 : 64, padT = 10, padB = 24;
+    const vals = series.flatMap(s => perf.cumulative[s.k]); let lo = Math.min(0, ...vals), hi = Math.max(0, ...vals);
+    const span = (hi - lo) || 1; lo -= span * .08; hi += span * .08;
+    const x = i => padL + (W - padL - padR) * (dates.length > 1 ? i / (dates.length - 1) : .5);
+    const y = v => padT + (H - padT - padB) * (hi - v) / (hi - lo);
+    const st = span > 20 ? 10 : span > 8 ? 5 : 2; let g = '';
+    for (let t = Math.ceil(lo / st) * st; t <= hi; t += st) g += `<line x1="${padL}" x2="${W - padR}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)" ${t === 0 ? 'stroke-width="1.5" stroke="var(--mut)"' : ''}/><text x="${padL - 6}" y="${y(t) + 4}" text-anchor="end" font-size="11" fill="var(--mut)">${t}%</text>`;
+    const every = Math.ceil(dates.length / (W < 420 ? 4 : 8));
+    dates.forEach((d, i) => { if (i % every === 0 || i === dates.length - 1) g += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="var(--mut)">${sd(d)}</text>`; });
+    const lines = series.map(s => { const v = perf.cumulative[s.k];
+      return `<polyline fill="none" stroke="var(${s.c})" stroke-width="${s.dash ? 1.6 : 2.4}" ${s.dash ? `stroke-dasharray="${s.dash}"` : ''} stroke-linejoin="round" points="${v.map((p, i) => x(i) + ',' + y(p)).join(' ')}"/>` +
+        (s.dash ? '' : `<circle cx="${x(v.length - 1)}" cy="${y(v.at(-1))}" r="4" fill="var(${s.c})" stroke="var(--bg)" stroke-width="2"/>`) +
+        (W >= 420 ? `<text x="${x(v.length - 1) + 8}" y="${y(v.at(-1)) + 4}" font-size="12" fill="var(--ink)">${fmt(v.at(-1))}</text>` : ''); }).join('');
+    svg.innerHTML = g + lines + `<line class="cx" y1="${padT}" y2="${H - padB}" stroke="var(--mut)" stroke-width="1" visibility="hidden"/>`;
+    svg.onpointermove = ev => {
+      const r = svg.getBoundingClientRect(), px = ev.clientX - r.left;
+      const i = Math.max(0, Math.min(dates.length - 1, Math.round((px - padL) / ((W - padL - padR) || 1) * (dates.length - 1))));
+      const cx = svg.querySelector('.cx'); cx.setAttribute('x1', x(i)); cx.setAttribute('x2', x(i)); cx.setAttribute('visibility', 'visible');
+      tip.innerHTML = `<b>${sd(dates[i])}</b><br>` + series.map(s => `${esc(s.name)} <b>${fmt(perf.cumulative[s.k][i])}</b>`).join('<br>');
+      tip.style.display = 'block'; const tw = tip.offsetWidth; tip.style.left = Math.min(Math.max(x(i) + 12, 0), W - tw) + 'px'; tip.style.top = '4px';
+    };
+    svg.onpointerleave = () => { tip.style.display = 'none'; const cx = svg.querySelector('.cx'); if (cx) cx.setAttribute('visibility', 'hidden'); };
+  };
+  const ro = new ResizeObserver(draw); ro.observe(svg);
+}
+
+(async () => {
+  try {
+    const [idx, perf] = await timeout(Promise.all([getJSON('data/index.json'), getJSON('data/perf.json').catch(() => null)]), 10000);
+    index = Array.isArray(idx) ? idx : []; byDate = Object.fromEntries(index.map(e => [e.date, e]));
+    if (!index.length) { $('#grid').innerHTML = '<p class="empty" style="grid-column:1/-1;padding:24px">아직 올라온 브리핑이 없습니다. 첫 브리핑은 내일 아침 8시 30분에 올라옵니다.</p>'; }
+    else {
+      const latest = index.map(e => e.date).sort().at(-1);
+      $('#sub').textContent = `매일 아침 8시 30분 업데이트 · 마지막 브리핑 ${label(latest)} · 총 ${index.length}일`;
+      const m = location.hash.match(/^#d-(\d{4}-\d{2}-\d{2})$/);
+      ym = (m && byDate[m[1]] ? m[1] : latest).slice(0, 7); drawCal();
+      if (m && byDate[m[1]]) openPeek(m[1]);
+    }
+    if (perf && perf.dates && perf.dates.length > 1) {
+      panel('p-stock', perf, [{k:'stock_news', name:'뉴스 픽', c:'--s1'}, {k:'stock_data', name:'데이터 픽', c:'--s2'}, {k:'kospi', name:'코스피', c:'--bm', dash:'6 4'}, {k:'sp500', name:'S&P500', c:'--bm', dash:'1.5 3'}]);
+      panel('p-coin', perf, [{k:'coin_news', name:'뉴스 픽', c:'--s1'}, {k:'coin_data', name:'데이터 픽', c:'--s2'}, {k:'btc', name:'비트코인', c:'--bm', dash:'6 4'}]);
+    } else { $('#perf').innerHTML = '<p class="empty">성과 데이터가 아직 없습니다.</p>'; }
+  } catch (err) {
+    $('#grid').innerHTML = `<p class="empty" style="grid-column:1/-1;padding:24px">데이터를 불러오지 못했습니다 (${esc(err.message)}). 새로고침해 보세요.</p>`;
+  }
+})();
+}
+</script>
+</body>
+</html>
