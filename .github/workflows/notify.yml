@@ -1,0 +1,54 @@
+name: 브리핑 푸시 알림
+
+on:
+  push:
+    branches: [main]
+    paths: ["briefings/*.md"]
+  workflow_dispatch:
+    inputs:
+      test_message:
+        description: "테스트 알림 문구 (비우면 가장 최근 브리핑으로 보냄)"
+        required: false
+        default: "알림 연결 테스트예요. 이 알림이 보이면 설정 완료!"
+
+concurrency:
+  group: fcm-notify
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 새로 추가된 브리핑 찾기
+        id: find
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            BEFORE="${{ github.event.before }}"
+            if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then BEFORE="HEAD~1"; fi
+            FILE=$(git diff --name-only --diff-filter=A "$BEFORE" "${{ github.sha }}" -- 'briefings/*.md' | sort | tail -n 1)
+          else
+            FILE=$(ls briefings/*.md | sort | tail -n 1)
+          fi
+          echo "file=$FILE" >> "$GITHUB_OUTPUT"
+          echo "알림 대상: ${FILE:-없음}"
+
+      - uses: actions/setup-python@v5
+        if: steps.find.outputs.file != '' || github.event_name == 'workflow_dispatch'
+        with:
+          python-version: "3.12"
+
+      - name: FCM 알림 보내기
+        if: steps.find.outputs.file != '' || github.event_name == 'workflow_dispatch'
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          BRIEFING_FILE: ${{ steps.find.outputs.file }}
+          FCM_TOPIC: daily-briefing
+          SITE_URL: https://chipchips95.github.io/-morning-briefing/
+          TEST_MESSAGE: ${{ github.event.inputs.test_message }}
+        run: |
+          pip install --quiet google-auth requests
+          python .github/scripts/send_fcm.py
