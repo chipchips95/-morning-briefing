@@ -60,7 +60,7 @@ def main():
             "data": {"date": date, "url": url},
             "android": {
                 "priority": "high",
-                "notification": {"channel_id": "daily_briefing", "click_action": "OPEN_BRIEFING"},
+                "notification": {"channel_id": "briefing"},
             },
         }
     }
