@@ -30,12 +30,37 @@ def read_briefing(path):
     return date, title, body
 
 
+def parse_service_account(raw):
+    """Secret에 붙여 넣을 때 맨 앞뒤 중괄호가 빠졌거나 base64로 넣은 경우도 받아 준다."""
+    candidates = [raw]
+    if not raw.startswith("{"):
+        fixed = raw.rstrip().rstrip(",")
+        candidates.append("{" + fixed + ("" if fixed.endswith("}") else "}"))
+    try:
+        import base64
+        candidates.append(base64.b64decode(raw, validate=True).decode("utf-8"))
+    except Exception:
+        pass
+    for c in candidates:
+        try:
+            info = json.loads(c)
+            if isinstance(info, dict) and info.get("private_key") and info.get("project_id"):
+                return info
+        except Exception:
+            continue
+    keys = re.findall(r'"([a-z_]+)"\s*:', raw)[:12]
+    raise SystemExit(
+        "FIREBASE_SERVICE_ACCOUNT 형식을 읽지 못했습니다. 서비스 계정 JSON 파일 내용을 { 부터 } 까지 전부 붙여 넣어 주세요. "
+        f"(시작 글자: {raw[:1]!r}, 길이: {len(raw)}, 보이는 키: {keys})"
+    )
+
+
 def main():
     raw = os.environ.get("FIREBASE_SERVICE_ACCOUNT", "").strip()
     if not raw:
         print("::notice::FIREBASE_SERVICE_ACCOUNT 시크릿이 없어 알림을 건너뜁니다.")
         return 0
-    info = json.loads(raw)
+    info = parse_service_account(raw)
     creds = service_account.Credentials.from_service_account_info(info, scopes=SCOPES)
     creds.refresh(Request())
 
